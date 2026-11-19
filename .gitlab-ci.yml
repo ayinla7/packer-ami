@@ -1,49 +1,182 @@
-# This file is a template, and might need editing before it works on your project.
-# This is a sample GitLab CI/CD configuration file that should run without any modifications.
-# It demonstrates a basic 3 stage CI/CD pipeline. Instead of real tests or scripts,
-# it uses echo commands to simulate the pipeline execution.
-#
-# A pipeline is composed of independent jobs that run scripts, grouped into stages.
-# Stages run in sequential order, but jobs within stages run in parallel.
-#
-# For more information, see: https://docs.gitlab.com/ee/ci/yaml/#stages
-#
-# You can copy and paste this template into a new `.gitlab-ci.yml` file.
-# You should not add this template to an existing `.gitlab-ci.yml` file by using the `include:` keyword.
-#
-# To contribute improvements to CI/CD templates, please follow the Development guide at:
-# https://docs.gitlab.com/development/cicd/templates/
-# This specific template is located at:
-# https://gitlab.com/gitlab-org/gitlab/-/blob/master/lib/gitlab/ci/templates/Getting-Started.gitlab-ci.yml
-
-stages:          # List of stages for jobs, and their order of execution
+stages:
+  - version
+  - validate
+  - init
   - build
-  - test
-  - deploy
+  - finalize
 
-build-job:       # This job runs in the build stage, which runs first.
+variables:
+  PACKER_VERSION: "1.10.0"
+  AWS_DEFAULT_REGION: "eu-west-2" 
+
+image: ubuntu:latest
+
+before_script:
+  - apt-get update && apt-get install -y curl unzip bash git awscli jq
+
+.packer_setup: &packer_setup
+  - if [ ! -f /usr/local/bin/packer ]; then curl -fsSL "https://releases.hashicorp.com/packer/${PACKER_VERSION}/packer_${PACKER_VERSION}_linux_amd64.zip" -o /tmp/packer.zip && unzip -o /tmp/packer.zip -d /usr/local/bin && rm -f /tmp/packer.zip; fi
+
+version-job:
+  stage: version
+  before_script:
+    - apt-get update && apt-get install -y curl unzip
+    - *packer_setup
+  script:
+    - packer -version || echo "Packer not yet installed"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH =~ /^feature\//
+
+packer-validate-job:
+  stage: validate
+  before_script:
+    - apt-get update && apt-get install -y curl unzip
+    - *packer_setup
+  script:
+    - cd packer && packer init . && packer validate .
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH =~ /^feature\//
+
+
+packer-init-job:
+  stage: init
+  before_script:
+    - apt-get update && apt-get install -y curl unzip
+    - *packer_setup
+  script:
+    - cd packer && packer init . 
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH =~ /^feature\//
+
+
+packer-build-job:
   stage: build
+  before_script:
+    - apt-get update && apt-get install -y curl unzip
+    - *packer_setup
   script:
-    - echo "Compiling the code..."
-    - echo "Compile complete."
+    - cd packer && packer init . && packer build -timestamp-ui .
+  artifacts:
+    paths:
+      - packer/manifest.json
+    expire_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+    - if: $CI_COMMIT_BRANCH =~ /^feature\//
+      when: manual #for demo only, remove this line in production
 
-unit-test-job:   # This job runs in the test stage.
-  stage: test    # It only starts when the job in the build stage completes successfully.
+packer-security-scan-job:
+  stage: build
+  variables:
+    AWS_DEFAULT_REGION: eu-west-2
+  before_script:
+    - apt-get update && apt-get install -y jq curl unzip
+    - curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
+    - unzip -q /tmp/awscliv2.zip -d /tmp
+    - /tmp/aws/install
+    - aws --version
   script:
-    - echo "Running unit tests... This will take about 60 seconds."
-    - sleep 60
-    - echo "Code coverage is 90%"
+    - test -s packer/manifest.json || { echo "manifest.json missing"; exit 1; }
+    - "export AMI_ID=$(jq -r '.builds[-1].artifact_id' packer/manifest.json | tr ',' '\n' | grep '^eu-west-2:' | cut -d: -f2)"
+    - echo "AMI_ID=[$AMI_ID]"
+    - if [ -z "$AMI_ID" ]; then echo "No AMI found for eu-west-2"; exit 1; fi
+    - chmod +x packer/scripts/security-scan-ami.sh
+    - ./packer/scripts/security-scan-ami.sh "$AMI_ID" "eu-west-2"
+  needs:
+    - job: packer-build-job
+      artifacts: true
 
-lint-test-job:   # This job also runs in the test stage.
-  stage: test    # It can run at the same time as unit-test-job (in parallel).
+packer-validate-ami-job:
+  stage: build
+  variables:
+    AWS_DEFAULT_REGION: eu-west-2
+  before_script:
+    - apt-get update && apt-get install -y jq curl unzip netcat-openbsd
+    - curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
+    - unzip -q /tmp/awscliv2.zip -d /tmp
+    - /tmp/aws/install
+    - aws --version
   script:
-    - echo "Linting code... This will take about 10 seconds."
-    - sleep 10
-    - echo "No lint issues found."
+    - ls -la . packer || true
+    - test -s packer/manifest.json || { echo "manifest.json missing - check packer-build-job artifacts"; exit 1; }
+    - "export AMI_ID=$(jq -r '.builds[-1].artifact_id' packer/manifest.json | tr ',' '\n' | grep '^eu-west-2:' | cut -d: -f2)"
+    - echo "AMI_ID=[$AMI_ID]"
+    - if [ -z "$AMI_ID" ]; then echo "No AMI found for eu-west-2"; exit 1; fi
+    - chmod +x packer/scripts/validate-ami.sh
+    - ./packer/scripts/validate-ami.sh "$AMI_ID" "eu-west-2"
+  needs:
+    - job: packer-build-job
+      artifacts: true
+    - job: packer-security-scan-job
+      artifacts: false
 
-deploy-job:      # This job runs in the deploy stage.
-  stage: deploy  # It only runs when *both* jobs in the test stage complete successfully.
-  environment: production
+packer-cleanup-job:
+  stage: build
+  before_script:
+    - apt-get update && apt-get install -y jq curl unzip
+    - curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
+    - unzip -q /tmp/awscliv2.zip -d /tmp
+    - /tmp/aws/install
+    - aws --version
   script:
-    - echo "Deploying application..."
-    - echo "Application successfully deployed."
+    - "chmod +x packer/scripts/cleanup-old-amis.sh && ./packer/scripts/cleanup-old-amis.sh \"team-Bravo-web-server-\" 5 \"eu-west-2\""
+  allow_failure: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: always
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: on_success
+
+pipeline-success:
+  stage: finalize
+  script:
+    - |
+      echo "======================================"
+      echo "✅ Pipeline Completed Successfully"
+      echo "======================================"
+      echo ""
+      echo "AMI Build Pipeline Summary:"
+      echo "  Project: team-Bravo-ami"
+      echo "  Branch: $CI_COMMIT_BRANCH"
+      echo "  Commit: $CI_COMMIT_SHA"
+      echo "  Pipeline ID: $CI_PIPELINE_ID"
+      echo ""
+      echo "Jobs Completed:"
+      echo "  ✓ Version Check"
+      echo "  ✓ Packer Validation"
+      echo "  ✓ AMI Build (if triggered)"
+      echo "  ✓ Security Scan (if on main)"
+      echo "  ✓ AMI Validation (if on main)"
+      echo ""
+      echo "Next Steps:"
+      echo "  - Use the AMI in team-Bravo-compute for EC2 deployment"
+      echo "  - GitLab: https://gitlab.com/cupando/team-Bravo-ami"
+      echo "======================================"
+  needs:
+    - job: version-job
+      optional: true
+    - job: packer-validate-job
+      optional: true
+    - job: packer-init-job
+      optional: true
+    - job: packer-build-job
+      optional: true
+    - job: packer-security-scan-job
+      optional: true
+    - job: packer-validate-ami-job
+      optional: true
+    - job: packer-cleanup-job
+      optional: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: always
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: on_success
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: on_success
