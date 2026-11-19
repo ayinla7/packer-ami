@@ -1,0 +1,35 @@
+# Example Packer variables file
+# Copy to terraform.tfvars and customize as needed
+
+# The name prefix for the AMI
+ami_name = "Bravo-makefile-nginx-server"
+
+# Description of the AMI
+ami_description = "Amazon Linux 2023 with Nginx web server"
+
+# Instance type for the build process
+instance_type = "t3.micro"
+
+# AWS region where the AMI will be built
+region = "eu-west-2"
+
+# Regions where the AMI will be replicated (empty = only build region)
+ami_regions = ["eu-west-2"]
+
+# Environment tag/name
+environment = "development"
+
+# Enable EBS encryption
+encrypt_boot = true
+
+# Security group name for the build instance
+security_group_name = "packer-build-sg"
+
+# Tags to apply to the AMI and related resources
+tags = {
+  Name      = "team-Bravo-web-server"
+  ManagedBy = "Packer"
+  Project   = "team-Bravo-infra"
+  Team      = "Bravo"
+  CostCenter = "engineering"
+}

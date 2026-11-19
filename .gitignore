@@ -1,0 +1,30 @@
+# Packer
+packer/manifest.json
+packer/crash.log
+packer/.terraform/
+packer/.terraform.lock.hcl
+packer/terraform.tfvars
+
+# Terraform
+*.tfstate*
+.terraform/
+.terraform.lock.hcl
+crash.log
+terraform.rc
+.terraformrc
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temp files
+*.tmp
+*.log
