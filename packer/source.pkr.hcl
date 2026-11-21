@@ -1,5 +1,5 @@
 source "amazon-ebs" "web_server" {
-  ami_name                    = "${var.ami_name}-v${var.ami_version}-${formatdate("YYYY-MM-DD-hhmm", timestamp())}"
+  ami_name                    = "${var.team_name}-${var.ami_name}-v${var.ami_version}-${formatdate("YYYY-MM-DD-hhmm", timestamp())}"
   ami_description             = var.ami_description
   instance_type               = var.instance_type
   region                      = var.region
