@@ -1,13 +1,19 @@
 variable "ami_name" {
   type        = string
   description = "The name of the AMI to be created"
-  default     = "Bravo-gitlab-nginx-server"
+  default     = "web-server"
+}
+
+variable "team_name" {
+  type        = string
+  description = "The team name"
+  default     = "bravo-team"
 }
 
 variable "ami_version" {
   type        = string
   description = "Semantic version for the AMI (e.g., 1.0.0)"
-  default     = "1.0.0"
+  default     = "1.2.0"
 }
 
 variable "ami_description" {
