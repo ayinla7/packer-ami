@@ -132,10 +132,10 @@ packer-cleanup-job:
     - "chmod +x packer/scripts/cleanup-old-amis.sh && ./packer/scripts/cleanup-old-amis.sh \"team-Bravo-web-server-\" 5 \"eu-west-2\""
   allow_failure: true
   rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule"
-      when: always
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: on_success
+    # - if: $CI_PIPELINE_SOURCE == "schedule"
+    #   when: always
+    # - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    #   when: on_success
 
 pipeline-success:
   stage: finalize
@@ -178,12 +178,12 @@ pipeline-success:
     - job: packer-cleanup-job
       optional: true
   rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule"
-      when: always
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: on_success
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      when: on_success
+    # - if: $CI_PIPELINE_SOURCE == "schedule"
+    #   when: always
+    # - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    #   when: on_success
+    # - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    #   when: on_success
 
 #Trigger to export to the build pipeline
 trigger-compute-deploy:
@@ -199,4 +199,4 @@ trigger-compute-deploy:
     branch: main
     strategy: depend                        # upstream pipeline shows downstream's result
   rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    # - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
