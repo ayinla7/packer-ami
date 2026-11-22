@@ -196,7 +196,7 @@ trigger-compute-deploy:
     UPSTREAM_PIPELINE_ID: $CI_PIPELINE_ID
   trigger:
     project: cupando/team-Bravo-infra    # adjust to the real path
-    branch: main
+    branch: feature/auto-update
     strategy: depend                        # upstream pipeline shows downstream's result
   rules:
     # - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
