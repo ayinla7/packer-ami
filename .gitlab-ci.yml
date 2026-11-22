@@ -192,7 +192,7 @@ trigger-compute-deploy:
     - job: packer-validate-ami-job
       artifacts: true          # required so the dotenv variable is available
   variables:
-    AMI_ID: $BUILT_AMI_ID
+    TF_VAR_ami_id: $BUILT_AMI_ID      # was AMI_ID
     UPSTREAM_PIPELINE_ID: $CI_PIPELINE_ID
   trigger:
     project: cupando/team-Bravo-infra    # adjust to the real path
