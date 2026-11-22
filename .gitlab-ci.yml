@@ -186,17 +186,34 @@ pipeline-success:
     #   when: on_success
 
 #Trigger to export to the build pipeline
-trigger-compute-deploy:
+# trigger-compute-deploy:
+#   stage: finalize
+#   needs:
+#     - job: packer-validate-ami-job
+#       artifacts: true          # required so the dotenv variable is available
+#   variables:
+#     TF_VAR_ami_id: $BUILT_AMI_ID      # was AMI_ID
+#     UPSTREAM_PIPELINE_ID: $CI_PIPELINE_ID
+#   trigger:
+#     project: cupando/team-bravo-infra    # adjust to the real path
+#     branch: feature/auto-update
+#     strategy: depend                        # upstream pipeline shows downstream's result
+#   rules:
+#     # - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+
+trigger-infra-deploy:
   stage: finalize
   needs:
     - job: packer-validate-ami-job
-      artifacts: true          # required so the dotenv variable is available
-  variables:
-    TF_VAR_ami_id: $BUILT_AMI_ID      # was AMI_ID
-    UPSTREAM_PIPELINE_ID: $CI_PIPELINE_ID
-  trigger:
-    project: cupando/team-bravo-infra    # adjust to the real path
-    branch: feature/auto-update
-    strategy: depend                        # upstream pipeline shows downstream's result
-  rules:
+      artifacts: true
+  script:
+    - |
+      curl --fail --silent --show-error --request POST \
+        --form "token=$DOWNSTREAM_TRIGGER_TOKEN" \
+        --form "ref=feature/auto-update" \
+        --form "variables[TF_VAR_ami_id]=$BUILT_AMI_ID" \
+        "$CI_API_V4_URL/projects/cupando%2Fteam-Bravo-infra/trigger/pipeline"
+  # rules:
     # - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+# 
