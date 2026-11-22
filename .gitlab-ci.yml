@@ -195,7 +195,7 @@ trigger-compute-deploy:
     TF_VAR_ami_id: $BUILT_AMI_ID      # was AMI_ID
     UPSTREAM_PIPELINE_ID: $CI_PIPELINE_ID
   trigger:
-    project: cupando/team-Bravo-infra    # adjust to the real path
+    project: cupando/team-bravo-infra    # adjust to the real path
     branch: feature/auto-update
     strategy: depend                        # upstream pipeline shows downstream's result
   rules:
