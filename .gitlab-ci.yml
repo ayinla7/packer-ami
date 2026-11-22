@@ -110,6 +110,10 @@ packer-validate-ami-job:
     - if [ -z "$AMI_ID" ]; then echo "No AMI found for eu-west-2"; exit 1; fi
     - chmod +x packer/scripts/validate-ami.sh
     - ./packer/scripts/validate-ami.sh "$AMI_ID" "eu-west-2"
+    - echo "BUILT_AMI_ID=$AMI_ID" > ami.env      # <-- new
+  artifacts:                                        # <-- new
+    reports:
+      dotenv: ami.env
   needs:
     - job: packer-build-job
       artifacts: true
@@ -180,3 +184,19 @@ pipeline-success:
       when: on_success
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       when: on_success
+
+#Trigger to export to the build pipeline
+trigger-compute-deploy:
+  stage: finalize
+  needs:
+    - job: packer-validate-ami-job
+      artifacts: true          # required so the dotenv variable is available
+  variables:
+    AMI_ID: $BUILT_AMI_ID
+    UPSTREAM_PIPELINE_ID: $CI_PIPELINE_ID
+  trigger:
+    project: cupando/team-Bravo-infra    # adjust to the real path
+    branch: main
+    strategy: depend                        # upstream pipeline shows downstream's result
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
