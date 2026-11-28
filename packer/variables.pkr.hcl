@@ -37,7 +37,7 @@ variable "region" {
 variable "ami_regions" {
   type        = list(string)
   description = "Regions where the AMI should be replicated"
-  default     = ["eu-west-1", "eu-west-2", "eu-west-3"]
+  default     = ["eu-west-2"]
 }
 
 variable "environment" {
@@ -68,7 +68,7 @@ variable "tags" {
   type        = map(string)
   description = "Tags to apply to the AMI and snapshots"
   default = {
-    Name      = "Bravo-makefile-nginx-server"
+    Name      = "bravo-team-web-server"
     ManagedBy = "Packer"
     Project   = "Mupando"
     Team      = "Bravo"
