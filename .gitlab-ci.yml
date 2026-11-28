@@ -110,73 +110,129 @@ packer-validate-ami-job:
     - if [ -z "$AMI_ID" ]; then echo "No AMI found for eu-west-2"; exit 1; fi
     - chmod +x packer/scripts/validate-ami.sh
     - ./packer/scripts/validate-ami.sh "$AMI_ID" "eu-west-2"
+    - echo "BUILT_AMI_ID=$AMI_ID" > ami.env      # <-- new
+  artifacts:                                        # <-- new
+    reports:
+      dotenv: ami.env
   needs:
     - job: packer-build-job
       artifacts: true
     - job: packer-security-scan-job
       artifacts: false
 
-packer-cleanup-job:
-  stage: build
-  before_script:
-    - apt-get update && apt-get install -y jq curl unzip
-    - curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
-    - unzip -q /tmp/awscliv2.zip -d /tmp
-    - /tmp/aws/install
-    - aws --version
-  script:
-    - "chmod +x packer/scripts/cleanup-old-amis.sh && ./packer/scripts/cleanup-old-amis.sh \"team-Bravo-web-server-\" 5 \"eu-west-2\""
-  allow_failure: true
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule"
-      when: always
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: on_success
+# # packer-cleanup-job:
+#   stage: build
+#   before_script:
+#     - apt-get update && apt-get install -y jq curl unzip
+#     - curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
+#     - unzip -q /tmp/awscliv2.zip -d /tmp
+#     - /tmp/aws/install
+#     - aws --version
+#   script:
+#     - "chmod +x packer/scripts/cleanup-old-amis.sh && ./packer/scripts/cleanup-old-amis.sh \"team-Bravo-web-server-\" 5 \"eu-west-2\""
+#   allow_failure: true
+#   rules:
+#     # - if: $CI_PIPELINE_SOURCE == "schedule"
+#     #   when: always
+#     # - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+#     #   when: on_success
 
-pipeline-success:
+# pipeline-success:
+#   stage: finalize
+#   script:
+#     - |
+#       echo "======================================"
+#       echo "✅ Pipeline Completed Successfully"
+#       echo "======================================"
+#       echo ""
+#       echo "AMI Build Pipeline Summary:"
+#       echo "  Project: team-Bravo-ami"
+#       echo "  Branch: $CI_COMMIT_BRANCH"
+#       echo "  Commit: $CI_COMMIT_SHA"
+#       echo "  Pipeline ID: $CI_PIPELINE_ID"
+#       echo ""
+#       echo "Jobs Completed:"
+#       echo "  ✓ Version Check"
+#       echo "  ✓ Packer Validation"
+#       echo "  ✓ AMI Build (if triggered)"
+#       echo "  ✓ Security Scan (if on main)"
+#       echo "  ✓ AMI Validation (if on main)"
+#       echo ""
+#       echo "Next Steps:"
+#       echo "  - Use the AMI in team-Bravo-compute for EC2 deployment"
+#       echo "  - GitLab: https://gitlab.com/cupando/team-Bravo-ami"
+#       echo "======================================"
+#   needs:
+#     - job: version-job
+#       optional: true
+#     - job: packer-validate-job
+#       optional: true
+#     - job: packer-init-job
+#       optional: true
+#     - job: packer-build-job
+#       optional: true
+#     - job: packer-security-scan-job
+#       optional: true
+#     - job: packer-validate-ami-job
+#       optional: true
+#     - job: packer-cleanup-job
+#       optional: true
+#   rules:
+#     # - if: $CI_PIPELINE_SOURCE == "schedule"
+#     #   when: always
+#     # - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+#     #   when: on_success
+#     # - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+#     #   when: on_success
+# # 
+# #Trigger to export to the build pipeline
+# # trigger-compute-deploy:
+# #   stage: finalize
+# #   needs:
+# #     - job: packer-validate-ami-job
+# #       artifacts: true          # required so the dotenv variable is available
+# #   variables:
+# #     TF_VAR_ami_id: $BUILT_AMI_ID      # was AMI_ID
+# #     UPSTREAM_PIPELINE_ID: $CI_PIPELINE_ID
+# #   trigger:
+# #     project: cupando/team-bravo-infra    # adjust to the real path
+# #     branch: feature/auto-update
+# #     strategy: depend                        # upstream pipeline shows downstream's result
+# #   rules:
+# #     # - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+
+# # trigger-infra-deploy:
+# #   stage: finalize
+# #   needs:
+# #     - job: packer-validate-ami-job
+# #       artifacts: true
+# #   script:
+# #     - |
+# #       curl --fail --silent --show-error --request POST \
+# #         --form "token=$DOWNSTREAM_TRIGGER_TOKEN" \
+# #         --form "ref=feature/auto-update" \
+# #         --form "variables[TF_VAR_ami_id]=$BUILT_AMI_ID" \
+# #         "$CI_API_V4_URL/projects/cupando%2Fteam-bravo-infra/trigger/pipeline"
+# #   # rules:
+# #     # - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+# # # 
+
+
+
+trigger-infra-deploy:
   stage: finalize
-  script:
-    - |
-      echo "======================================"
-      echo "✅ Pipeline Completed Successfully"
-      echo "======================================"
-      echo ""
-      echo "AMI Build Pipeline Summary:"
-      echo "  Project: team-Bravo-ami"
-      echo "  Branch: $CI_COMMIT_BRANCH"
-      echo "  Commit: $CI_COMMIT_SHA"
-      echo "  Pipeline ID: $CI_PIPELINE_ID"
-      echo ""
-      echo "Jobs Completed:"
-      echo "  ✓ Version Check"
-      echo "  ✓ Packer Validation"
-      echo "  ✓ AMI Build (if triggered)"
-      echo "  ✓ Security Scan (if on main)"
-      echo "  ✓ AMI Validation (if on main)"
-      echo ""
-      echo "Next Steps:"
-      echo "  - Use the AMI in team-Bravo-compute for EC2 deployment"
-      echo "  - GitLab: https://gitlab.com/cupando/team-Bravo-ami"
-      echo "======================================"
   needs:
-    - job: version-job
-      optional: true
-    - job: packer-validate-job
-      optional: true
-    - job: packer-init-job
-      optional: true
-    - job: packer-build-job
-      optional: true
-    - job: packer-security-scan-job
-      optional: true
     - job: packer-validate-ami-job
-      optional: true
-    - job: packer-cleanup-job
-      optional: true
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule"
-      when: always
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: on_success
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      when: on_success
+      artifacts: true
+  script:
+    - echo "Token length - ${DOWNSTREAM_TRIGGER_TOKEN}"
+    - echo "AMI - $BUILT_AMI_ID"
+    - echo "API - $CI_API_V4_URL"
+    - |
+      curl --silent --show-error --request POST \
+        --form "token=$DOWNSTREAM_TRIGGER_TOKEN" \
+        --form "ref=feature/auto-update" \
+        --form "variables[TF_VAR_ami_id]=$BUILT_AMI_ID" \
+        --write-out "\nHTTP status: %{http_code}\n" \
+        "$CI_API_V4_URL/projects/cupando%2Fteam-bravo-infra/trigger/pipeline"
