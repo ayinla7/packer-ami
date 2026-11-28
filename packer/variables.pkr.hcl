@@ -68,7 +68,7 @@ variable "tags" {
   type        = map(string)
   description = "Tags to apply to the AMI and snapshots"
   default = {
-    Name      = "bravo-nginx-server"
+    Name      = "bravo-team-web-server"
     ManagedBy = "Packer"
     Project   = "Mupando"
     Team      = "Bravo"
